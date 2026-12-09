@@ -39,7 +39,7 @@ def run_experiments(fit: pd.DataFrame, val: pd.DataFrame, test: pd.DataFrame, *,
     for name, d in (("fit", fit), ("val", val), ("test", test)):
         if d["is_viral"].sum() < 1 or d["is_viral"].nunique() < 2:
             raise ValueError(f"Le bloc '{name}' n'a pas assez de positifs/négatifs ({int(d['is_viral'].sum())} positifs sur {len(d)}) : "
-                             "plus de données, ou seuil de viralité à 10 % (point de décision J4).")
+                             "garde le quantile fixé sur fit; documente un autre quantile seulement si le CDC l'autorise.")
     rows, preds, models = [], {}, {}
     for name, build, cols in experiment_specs(fit, seed):
         model, backend = build()

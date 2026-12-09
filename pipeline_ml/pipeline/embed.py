@@ -53,11 +53,15 @@ def embed_texts(texts, backend: str = "auto", dim: int = 128, seed: int = 0):
     texts = list(texts)
     if backend in ("auto", "sbert"):
         try:
+            import torch
             from sentence_transformers import SentenceTransformer
 
             model = SentenceTransformer(SBERT_MODEL)
-            emb = model.encode(texts, batch_size=128, normalize_embeddings=True, show_progress_bar=False)
-            return np.asarray(emb, dtype=np.float32), "sentence-transformers/MiniLM-L12"
+            model.max_seq_length = 48
+            if not torch.cuda.is_available():
+                model = torch.ao.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
+            emb = model.encode(texts, batch_size=64, normalize_embeddings=True, show_progress_bar=False)
+            return np.asarray(emb, dtype=np.float32), "sentence-transformers/MiniLM-L12-int8"
         except Exception as ex:  # paquet absent, modèle non téléchargeable, etc.
             if backend == "sbert":
                 raise

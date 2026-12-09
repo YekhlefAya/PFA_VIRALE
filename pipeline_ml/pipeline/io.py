@@ -91,6 +91,40 @@ def load_events_streaming(data_dir: str, max_files: int | None = None, max_posts
     return posts, eng
 
 
+def load_events_duckdb(data_dir: str, lang_filter: str = "fr", max_hours: float | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Charge en streaming via DuckDB tous les posts intacts d'un sous-flux (sans sous-échantillonnage destructif) et leurs engagements."""
+    import duckdb
+
+    raw_glob = os.path.join(data_dir, "raw", "*", "*", "*.parquet").replace("\\", "/")
+    con = duckdb.connect()
+    con.execute("SET memory_limit='2GB'; SET threads=2;")
+
+    time_cond = ""
+    if max_hours is not None and max_hours > 0:
+        min_t = con.execute(f"SELECT MIN(time_us) FROM read_parquet('{raw_glob}', union_by_name=true)").fetchone()[0]
+        end_t = int(min_t + max_hours * 3_600_000_000)
+        time_cond = f" AND time_us <= {end_t}"
+
+    lang_cond = f" AND langs LIKE '%{lang_filter}%'" if lang_filter else ""
+    posts = con.execute(f"""
+        SELECT time_us, kind, author_hash, post_id, text, langs, has_media, has_link
+        FROM read_parquet('{raw_glob}', union_by_name=true)
+        WHERE kind = 'post'{lang_cond}{time_cond}
+        ORDER BY time_us
+    """).df()
+
+    con.register("posts_tbl", posts[["post_id"]].drop_duplicates())
+    eng = con.execute(f"""
+        SELECT e.time_us, e.kind, e.author_hash, e.post_id
+        FROM read_parquet('{raw_glob}', union_by_name=true) e
+        INNER JOIN posts_tbl p ON e.post_id = p.post_id
+        WHERE e.kind IN ('like', 'repost')
+        ORDER BY e.time_us
+    """).df()
+    con.close()
+    return posts, eng
+
+
 def load_authors(data_dir: str, max_files: int | None = None) -> pd.DataFrame:
     """Profils d'auteurs (abonnés...). Vide si l'enrichissement était désactivé."""
     try:

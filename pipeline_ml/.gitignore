@@ -26,3 +26,8 @@ desktop.ini
 outputs/
 __pycache__/
 .pytest_cache/
+
+checkpoints_14j/
+causal_stream_scratch/
+mlflow.db
+mlruns/

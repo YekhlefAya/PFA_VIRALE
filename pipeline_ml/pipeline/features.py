@@ -1,7 +1,7 @@
 """Variables et cibles par sujet (prototype de features.py, EF-04 / EF-08 / EF-09).
 
 Règle d'or (ENF-04) : les variables d'un sujet ne lisent que les publications et les
-engagements d'horodatage <= T0 + 30 min. Seule la cible (n_posts_6h, t_peak_min) lit plus loin.
+engagements d'horodatage <= T0 + 30 min. Seules les cibles d'activité et t_peak_min lisent plus loin.
 `build_topic_table` coupe les données à T0 + obs avant de calculer quoi que ce soit, et un test
 (tests/test_pipeline.py) vérifie que supprimer tout ce qui suit la fenêtre ne change aucune variable.
 
@@ -108,6 +108,9 @@ def topic_features(w: pd.DataFrame, ew: pd.DataFrame, E: np.ndarray, fol: pd.Ser
     f["f_s_question_rate"] = float(txt.str.contains(r"\?", regex=True).mean())
     f["f_s_link_rate"] = float(w["has_link"].astype(bool).mean())
     f["f_s_media_rate"] = float(w["has_media"].astype(bool).mean())
+    f["f_s_hashtag_rate"] = float(txt.str.contains(r"#\w+", regex=True).mean())
+    f["f_s_mention_rate"] = float(txt.str.contains(r"@\w+", regex=True).mean())
+    f["f_s_len_mean"] = float(txt.str.len().mean())
     return f
 
 
@@ -154,11 +157,16 @@ def build_topic_table(posts: pd.DataFrame, engagement: pd.DataFrame, emb: np.nda
         ew = _empty_eng(eng) if e is None else e.iloc[: int(np.searchsorted(e["time_us"].to_numpy(), t_obs, side="right"))]
         feats = topic_features(w, ew, emb[w["_i"].to_numpy()], fol, post_author, cfg, t0, text_col)
 
-        n6 = int(np.searchsorted(times, t_hor, side="right"))      # cible : lit jusqu'à T0 + 6 h
-        hb = np.minimum(((times[:n6] - t0) // bin_us).astype(int), n_hbins - 1)
+        n6_posts = int(np.searchsorted(times, t_hor, side="right"))      # posts de la cohorte jusqu'à T0 + 6 h
+        e_times = e["time_us"].to_numpy() if e is not None and len(e) else np.empty(0, dtype=np.int64)
+        n6_eng = int(np.searchsorted(e_times, t_hor, side="right")) - int(np.searchsorted(e_times, t0, side="left"))
+        n6_total = n6_posts + max(0, n6_eng)
+        all_t6 = np.concatenate([times[:n6_posts], e_times[(e_times >= t0) & (e_times <= t_hor)]])
+        hb = np.minimum(((all_t6 - t0) // bin_us).astype(int), n_hbins - 1)
         peak = int(np.bincount(hb, minlength=n_hbins).argmax())
         rows.append({"topic_id": int(tid), "t0_us": t0, "n_posts_total": len(times), **feats,
-                     "n_posts_6h": n6, "t_peak_min": (peak + 0.5) * cfg.bin_min,
+                     "n_posts_6h": n6_posts, "n_eng_6h": max(0, n6_eng), "n_activity_6h": n6_total,
+                     "t_peak_min": (peak + 0.5) * cfg.bin_min,
                      "horizon_complete": bool(t_hor <= data_end_us)})
     return pd.DataFrame(rows)
 
