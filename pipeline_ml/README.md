@@ -16,8 +16,22 @@ tests/      test_pipeline.py            run_prototype.py (orchestration)
 pip install -r requirements-pipeline.txt
 python run_prototype.py --data-dir ./data            # vos données rapatriées (data/raw, data/authors)
 python run_prototype.py --synthetic --oracle-topics --n-topics 1500 --min-posts 8 --viral-quantile 0.90
-python -m pytest tests -q
+python -m pytest tests -q                             # 25 tests : pipeline, intégrité temporelle, évaluation, MLflow
 ```
+
+## Suivi des expériences (MLflow, EF-14)
+
+Chaque exécution de `run_prototype.py` crée un run parent (paramètres, seuil de viralité, tailles des blocs,
+empreinte des données, commit Git, artefacts) et un run enfant par modèle (PR-AUC, IC 95 %, ROC-AUC, Brier, F1,
+précision@k, avance d'alerte, modèle sérialisé, liste des variables).
+
+```bash
+python run_prototype.py --synthetic --oracle-topics --run-name mon-essai   # écrit dans ./mlruns
+mlflow ui                                                                  # http://localhost:5000
+python run_prototype.py --data-dir ./data --mlflow-uri sqlite:///mlflow.db   # ou une base SQLite / un serveur
+python run_prototype.py ... --no-mlflow                                    # désactive le suivi
+```
+Si `mlflow` n'est pas installé, le suivi est ignoré sans erreur.
 Sorties (`outputs/`) : `results.csv|md` (tableau comparatif + IC 95 %), `pr_curves.png`,
 `feature_importance.csv`, `topics.csv`, `run_report.json`.
 
@@ -64,6 +78,6 @@ de la cohésion sémantique mesurée sur leur cluster initial.
    tranches temporelles ou une réduction de dimension (UMAP) avant.
 5. `f_s_emotion_lex` est un proxy lexical, pas le classifieur d'émotions du CDC.
 6. Abonnés : instantané pris à la collecte du profil, pas forcément à T0.
-7. Hyperparamètres fixes (pas encore de réglage par validation à origine glissante, P5) ; pas de MLflow ni SHAP.
+7. Hyperparamètres fixes (pas encore de réglage par validation à origine glissante, P5) ; pas de SHAP. MLflow : fait (voir ci-dessus).
 8. Seuil de décision F1 choisi sur la validation avec le modèle ajusté sur `fit` seulement ; avec peu de positifs
    (cf. point de décision J4 : ≥ 200 positifs) les IC sont très larges.

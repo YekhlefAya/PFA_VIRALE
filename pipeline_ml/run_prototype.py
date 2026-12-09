@@ -17,6 +17,7 @@ import time
 import numpy as np
 import pandas as pd
 
+from modeling.tracking import Tracker, fingerprint_frame, mlflow_available
 from modeling.train import permutation_importance_m1, run_experiments
 from pipeline import io as pio
 from pipeline.clean import clean_events
@@ -85,6 +86,10 @@ def main() -> None:
     ap.add_argument("--n-boot", type=int, default=500)
     ap.add_argument("--oracle-topics", action="store_true",
                     help="synthétique : utilise les vrais sujets au lieu de HDBSCAN (valide variables/modèles, rapide)")
+    ap.add_argument("--no-mlflow", action="store_true", help="désactive le suivi MLflow (EF-14)")
+    ap.add_argument("--mlflow-uri", default=None,
+                    help="URI de suivi MLflow (défaut : ./mlruns ; ex. http://localhost:5000 pour un serveur)")
+    ap.add_argument("--run-name", default=None, help="nom du run MLflow parent")
     args = ap.parse_args()
     if not args.data_dir and not args.synthetic:
         ap.error("donne --data-dir ou --synthetic")
@@ -198,25 +203,42 @@ def main() -> None:
                     "positives": {"fit": int(fit.is_viral.sum()), "val": int(val.is_viral.sum()), "test": int(test.is_viral.sum())}}
     print(f"[5] split : {rep['split']}")
 
-    # 6. modèles ------------------------------------------------------------------------------
-    results, preds, models = run_experiments(fit, val, test, seed=args.seed, n_boot=args.n_boot, obs_min=cfg.obs_min)
-    rep["M1_vs_B1_pr_auc_diff"] = results.attrs["M1_vs_B1_pr_auc_diff"]
-    imp = permutation_importance_m1(models, val, seed=args.seed)
+    # 6. modèles + suivi MLflow (EF-14) --------------------------------------------------------
+    tracker = Tracker(enabled=not args.no_mlflow, tracking_uri=args.mlflow_uri)
+    if not args.no_mlflow and not mlflow_available():
+        print("[6] Info : mlflow non installé, suivi désactivé (pip install mlflow)")
+    run_params = {**{k: v for k, v in vars(args).items() if k not in ("no_mlflow", "mlflow_uri", "run_name")},
+                  "viral_threshold_n6h": thr, "quantile_used": q, "embedding_backend": rep["embedding_backend"],
+                  "n_fit": len(fit), "n_val": len(val), "n_test": len(test),
+                  "data_fingerprint": fingerprint_frame(test, ["topic_id", "t0_us", "n_posts_6h"])}
+    with tracker.run(args.run_name or f"run-{time.strftime('%Y%m%d-%H%M%S')}", params=run_params,
+                     tags={"source": str(rep["source"])}):
+        results, preds, models = run_experiments(fit, val, test, seed=args.seed, n_boot=args.n_boot, obs_min=cfg.obs_min)
+        rep["M1_vs_B1_pr_auc_diff"] = results.attrs["M1_vs_B1_pr_auc_diff"]
+        imp = permutation_importance_m1(models, val, seed=args.seed)
 
-    results.to_csv(os.path.join(args.out, "results.csv"), index=False)
-    imp.to_csv(os.path.join(args.out, "feature_importance.csv"), index=False)
-    show = results[["modèle", "backend", "pr_auc", "pr_auc_lo", "pr_auc_hi", "roc_auc", "brier", "f1",
-                    "precision_at_k", "alert_lead_median_min", "n_pos_test"]]
-    with open(os.path.join(args.out, "results.md"), "w", encoding="utf-8") as fh:
-        fh.write(f"# Résultats ({rep['source']})\n\n{md_table(show)}\n\n"
-                 f"Écart PR-AUC M1 - B1 : {rep['M1_vs_B1_pr_auc_diff']}\n")
-    out_t = test[["topic_id", "t0_us", "n_posts_6h", "n_eng_6h", "n_activity_6h", "is_viral"]].assign(p_viral_M1=preds["M1 toutes variables"])
-    topics.merge(out_t, on="topic_id", how="right").to_csv(os.path.join(args.out, "topics_test.csv"), index=False)
-    topics.to_csv(os.path.join(args.out, "topics.csv"), index=False)
-    plot_pr(test, preds, os.path.join(args.out, "pr_curves.png"))
-    rep["seconds_total"] = round(time.time() - t_all, 1)
-    with open(os.path.join(args.out, "run_report.json"), "w", encoding="utf-8") as fh:
-        json.dump(rep, fh, ensure_ascii=False, indent=2, default=float)
+        results.to_csv(os.path.join(args.out, "results.csv"), index=False)
+        imp.to_csv(os.path.join(args.out, "feature_importance.csv"), index=False)
+        show = results[["modèle", "backend", "pr_auc", "pr_auc_lo", "pr_auc_hi", "roc_auc", "brier", "f1",
+                        "precision_at_k", "alert_lead_median_min", "n_pos_test"]]
+        with open(os.path.join(args.out, "results.md"), "w", encoding="utf-8") as fh:
+            fh.write(f"# Résultats ({rep['source']})\n\n{md_table(show)}\n\n"
+                     f"Écart PR-AUC M1 - B1 : {rep['M1_vs_B1_pr_auc_diff']}\n")
+        out_t = test[["topic_id", "t0_us", "n_posts_6h", "is_viral"]].assign(p_viral_M1=preds["M1 toutes variables"])
+        topics.merge(out_t, on="topic_id", how="right").to_csv(os.path.join(args.out, "topics_test.csv"), index=False)
+        topics.to_csv(os.path.join(args.out, "topics.csv"), index=False)
+        plot_pr(test, preds, os.path.join(args.out, "pr_curves.png"))
+        rep["seconds_total"] = round(time.time() - t_all, 1)
+        with open(os.path.join(args.out, "run_report.json"), "w", encoding="utf-8") as fh:
+            json.dump(rep, fh, ensure_ascii=False, indent=2, default=float)
+
+        tracker.log_results(results, models)
+        tracker.log_metrics({"m1_vs_b1_pr_auc_diff": rep["M1_vs_B1_pr_auc_diff"]["diff"],
+                             "m1_vs_b1_pr_auc_diff_lo": rep["M1_vs_B1_pr_auc_diff"]["ci95"][0],
+                             "m1_vs_b1_pr_auc_diff_hi": rep["M1_vs_B1_pr_auc_diff"]["ci95"][1]})
+        tracker.log_artifacts([os.path.join(args.out, f) for f in
+                               ("results.csv", "results.md", "feature_importance.csv", "topics.csv",
+                                "pr_curves.png", "run_report.json")])
 
     print("\n" + md_table(show))
     print(f"\nÉcart PR-AUC M1 - B1 : {rep['M1_vs_B1_pr_auc_diff']}")
