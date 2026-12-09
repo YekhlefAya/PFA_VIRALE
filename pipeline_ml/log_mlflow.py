@@ -22,7 +22,7 @@ def log_outputs_to_mlflow(out_dir: str, tracking_dir: str = "mlruns", experiment
     if not results_path.is_file() or not report_path.is_file():
         raise FileNotFoundError(f"Fichiers results.csv / run_report.json introuvables dans {out}")
 
-    tracking_uri = Path(tracking_dir).resolve().as_uri()
+    tracking_uri = f"sqlite:///{Path(tracking_dir).resolve().as_posix()}"
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment_name)
 
@@ -77,7 +77,7 @@ def log_outputs_to_mlflow(out_dir: str, tracking_dir: str = "mlruns", experiment
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default="outputs_real_full")
-    ap.add_argument("--tracking-dir", default="mlruns")
+    ap.add_argument("--tracking-dir", default="mlflow.db")
     ap.add_argument("--experiment", default="PFA_Bluesky_Viralite_14J")
     args = ap.parse_args()
     log_outputs_to_mlflow(args.out, tracking_dir=args.tracking_dir, experiment_name=args.experiment)
