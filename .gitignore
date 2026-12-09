@@ -22,3 +22,7 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# MLflow local (créé par `dvc repro` à la racine)
+mlruns/
+mlflow.db

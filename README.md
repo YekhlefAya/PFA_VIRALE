@@ -65,3 +65,14 @@ fois complets. **Retire les doublons** au traitement (clé : `time_us, kind, aut
 `time_us` (microsecondes UTC), `kind` (post / like / repost), `author_hash`, `post_id` (pour un like ou une
 republication : le post visé), `text`, `langs`, `has_media`, `has_link` (posts seulement).
 `data/authors` : `author_hash, followers, follows, posts, fetched_us`.
+
+
+---
+## Ajouts du 9 décembre 2026 (MLflow, DVC, tests, API)
+
+| Élément | Où | Commande |
+|---|---|---|
+| Suivi des expériences (EF-14) | `pipeline_ml/modeling/tracking.py` | `mlflow ui` |
+| Pipeline reproductible + versionnement des données | `dvc.yaml`, `params.yaml`, [DVC.md](DVC.md) | `dvc repro synthetic` |
+| Tests (évaluation, MLflow, API) | `pipeline_ml/tests/`, `tests/test_api.py` | `pytest pipeline_ml/tests tests -q` |
+| API REST (EF-12) + dashboard servi | `api/main.py` | `uvicorn api.main:app` puis `/docs` |

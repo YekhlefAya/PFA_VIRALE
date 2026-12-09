@@ -1,0 +1,64 @@
+# Pipeline reproductible (ENF-01, ENF-05) : `dvc repro` relance uniquement ce qui a changé.
+#   dvc repro synthetic   -> test de la chaîne sans données
+#   dvc repro real        -> vraies données (après `dvc add data`, voir DVC.md)
+stages:
+  synthetic:
+    cmd: >-
+      python pipeline_ml/run_prototype.py --synthetic --oracle-topics
+      --n-topics ${synthetic.n_topics} --min-posts ${synthetic.min_posts}
+      --viral-quantile ${synthetic.viral_quantile} --seed ${seed} --embargo-h ${embargo_h}
+      --n-boot ${n_boot} --out outputs_dvc/synthetic --run-name dvc-synthetic
+    deps:
+      - pipeline_ml/run_prototype.py
+      - pipeline_ml/pipeline
+      - pipeline_ml/modeling
+    params:
+      - seed
+      - embargo_h
+      - n_boot
+      - synthetic
+    outs:
+      - outputs_dvc/synthetic/topics.csv
+      - outputs_dvc/synthetic/topics_test.csv
+      - outputs_dvc/synthetic/feature_importance.csv
+      - outputs_dvc/synthetic/pr_curves.png
+      - outputs_dvc/synthetic/results.md
+      - outputs_dvc/synthetic/run_report.json
+    metrics:
+      - outputs_dvc/synthetic/metrics.json:
+          cache: false
+    plots:
+      - outputs_dvc/synthetic/results.csv:
+          cache: false
+
+  real:
+    cmd: >-
+      python pipeline_ml/run_prototype.py --data-dir data
+      --min-cluster-size ${real.min_cluster_size} --min-samples ${real.min_samples}
+      --min-posts ${real.min_posts} --test-start-day ${real.test_start_day}
+      --max-posts ${real.max_posts} --viral-quantile ${real.viral_quantile}
+      --seed ${seed} --embargo-h ${embargo_h} --n-boot ${n_boot}
+      --out outputs_dvc/real --run-name dvc-real
+    deps:
+      - data
+      - pipeline_ml/run_prototype.py
+      - pipeline_ml/pipeline
+      - pipeline_ml/modeling
+    params:
+      - seed
+      - embargo_h
+      - n_boot
+      - real
+    outs:
+      - outputs_dvc/real/topics.csv
+      - outputs_dvc/real/topics_test.csv
+      - outputs_dvc/real/feature_importance.csv
+      - outputs_dvc/real/pr_curves.png
+      - outputs_dvc/real/results.md
+      - outputs_dvc/real/run_report.json
+    metrics:
+      - outputs_dvc/real/metrics.json:
+          cache: false
+    plots:
+      - outputs_dvc/real/results.csv:
+          cache: false

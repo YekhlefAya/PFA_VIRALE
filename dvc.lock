@@ -1,0 +1,63 @@
+schema: '2.0'
+stages:
+  synthetic:
+    cmd: python pipeline_ml/run_prototype.py --synthetic --oracle-topics 
+      --n-topics 1500 --min-posts 8 --viral-quantile 0.9 --seed 42 --embargo-h 
+      6.0 --n-boot 500 --out outputs_dvc/synthetic --run-name dvc-synthetic
+    deps:
+    - path: pipeline_ml/modeling
+      hash: md5
+      md5: 666a507964390edd8ae3e79627e7028e.dir
+      size: 44614
+      nfiles: 12
+    - path: pipeline_ml/pipeline
+      hash: md5
+      md5: b398fe9c80207f347dd315317b03d245.dir
+      size: 90681
+      nfiles: 16
+    - path: pipeline_ml/run_prototype.py
+      hash: md5
+      md5: 7dd233247bead8f9f18e2959d93fe7fd
+      size: 14060
+    params:
+      params.yaml:
+        embargo_h: 6.0
+        n_boot: 500
+        seed: 42
+        synthetic:
+          n_topics: 1500
+          min_posts: 8
+          viral_quantile: 0.9
+    outs:
+    - path: outputs_dvc/synthetic/feature_importance.csv
+      hash: md5
+      md5: 4d0d9eeecf5690051b268d4afa5a0c16
+      size: 1573
+    - path: outputs_dvc/synthetic/metrics.json
+      hash: md5
+      md5: a33caf78f0b4f16d76a96ccdee84433f
+      size: 1950
+    - path: outputs_dvc/synthetic/pr_curves.png
+      hash: md5
+      md5: 96af62562e021c519e7c6a1ebda12fbe
+      size: 99997
+    - path: outputs_dvc/synthetic/results.csv
+      hash: md5
+      md5: 7dd9717439ee0b43ecd7fba884f1d047
+      size: 1723
+    - path: outputs_dvc/synthetic/results.md
+      hash: md5
+      md5: e75a61ee3431bdc4387358de8367287b
+      size: 1201
+    - path: outputs_dvc/synthetic/run_report.json
+      hash: md5
+      md5: 12daf01630218cf695341f2f8184f5c8
+      size: 1618
+    - path: outputs_dvc/synthetic/topics.csv
+      hash: md5
+      md5: 5d1816c74c8d055578fbe403be0c6075
+      size: 150582
+    - path: outputs_dvc/synthetic/topics_test.csv
+      hash: md5
+      md5: 45e41a4ce50d6ab79914802e294d748d
+      size: 40925

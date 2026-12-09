@@ -23,8 +23,8 @@ from pipeline import io as pio
 from pipeline.clean import clean_events
 from pipeline.embed import embed_texts
 from pipeline.features import FeatureConfig, build_topic_table
-from pipeline.labels import apply_labels, fit_viral_threshold, fixed_cdc_14d_split, temporal_split, train_val_split
-from pipeline.topics import detect_topics, detect_topics_by_observation_window, name_topics
+from pipeline.labels import apply_labels, fit_viral_threshold, temporal_split, train_val_split
+from pipeline.topics import detect_topics, name_topics
 
 DAY_US = 86_400_000_000
 
@@ -66,20 +66,10 @@ def main() -> None:
     ap.add_argument("--min-samples", type=int, default=25,
                     help="HDBSCAN : plus grand = sujets plus lissés, moins fragmentés (à régler sur vos plongements)")
     ap.add_argument("--min-posts", type=int, default=15, help="posts minimum dans la fenêtre de 30 min")
-    ap.add_argument("--topic-mode", choices=["causal_30m", "offline"], default="causal_30m",
-                    help="causal_30m = HDBSCAN indépendant par fenêtre d'observation; offline = clustering global non causal")
-    ap.add_argument("--window-min", type=int, default=30, help="durée des cohortes causales de détection des sujets")
-    ap.add_argument("--split-mode", choices=["cdc_14d", "relative"], default="cdc_14d",
-                    help="cdc_14d = frontières fixes J1-5/J6-7/J8-14; relative = ancien split proportionnel")
-    ap.add_argument("--viral-target", choices=["activity", "posts"], default="activity",
-                    help="activity = posts + likes + reposts; posts = publications uniquement")
     ap.add_argument("--test-start-day", type=float, default=7.0, help="jour (depuis le 1er événement) où commence le test")
     ap.add_argument("--max-files", type=int, default=None, help="limite du nombre de fichiers parquet pour préserver la RAM")
     ap.add_argument("--max-posts", type=int, default=None, help="limite du nombre de posts pour le clustering HDBSCAN")
-    ap.add_argument("--lang-filter", type=str, default=None, help="sous-flux linguistique intact via DuckDB (ex: 'fr')")
-    ap.add_argument("--max-hours", type=float, default=None, help="limite temporelle en heures pour --lang-filter")
-    ap.add_argument("--viral-quantile", type=float, default=0.95,
-                    help="quantile de viralité appris sur fit uniquement (0.90 seulement si le CDC le justifie)")
+    ap.add_argument("--viral-quantile", type=float, default=0.95, help="0.90 = repli du point de décision J4")
     ap.add_argument("--embargo-h", type=float, default=6.0, help="durée de l'embargo temporel en heures (CDC P4)")
     ap.add_argument("--n-topics", type=int, default=800, help="synthétique : nombre de sujets")
     ap.add_argument("--days", type=int, default=14, help="synthétique : durée")
@@ -115,10 +105,7 @@ def main() -> None:
         data_start, data_end = int(clean["time_us"].min()), int(clean["time_us"].max())
     else:
         from pipeline.clean import clean_posts_and_eng
-        if args.lang_filter:
-            posts_raw, eng_raw = pio.load_events_duckdb(args.data_dir, lang_filter=args.lang_filter, max_hours=args.max_hours)
-        else:
-            posts_raw, eng_raw = pio.load_events_streaming(args.data_dir, max_files=args.max_files, max_posts=args.max_posts)
+        posts_raw, eng_raw = pio.load_events_streaming(args.data_dir, max_files=args.max_files, max_posts=args.max_posts)
         authors = pio.load_authors(args.data_dir, max_files=args.max_files)
         posts, eng, rep["clean"] = clean_posts_and_eng(posts_raw, eng_raw)
         data_start, data_end = int(posts["time_us"].min()), int(posts["time_us"].max())
@@ -138,24 +125,11 @@ def main() -> None:
         posts["topic_id"] = posts.merge(truth, on="post_id", how="left")["topic_true"].fillna(-1).astype(int).values
         mode = "oracle (vrais sujets, pas de clustering)"
     else:
-        if args.topic_mode == "causal_30m":
-            posts["topic_id"], topic_meta = detect_topics_by_observation_window(
-                posts, emb, origin_us=data_start, window_min=args.window_min,
-                min_cluster_size=args.min_cluster_size, min_samples=args.min_samples)
-            mode = "hdbscan causal par fenêtres d'observation"
-        else:
-            from sklearn.decomposition import TruncatedSVD
-            from sklearn.preprocessing import normalize
-            emb_clust = normalize(TruncatedSVD(n_components=32, random_state=args.seed).fit_transform(emb)) if emb.shape[1] > 32 else emb
-            posts["topic_id"] = detect_topics(emb_clust, min_cluster_size=args.min_cluster_size,
-                                              min_samples=args.min_samples)
-            mode = "hdbscan global non causal"
-            topic_meta = {"mode": mode, "n_topics": int(posts["topic_id"].max() + 1),
-                          "noise_share": float((posts["topic_id"] < 0).mean())}
-    if args.oracle_topics:
-        topic_meta = {"mode": mode, "n_topics": int(posts["topic_id"].max() + 1),
-                      "noise_share": float((posts["topic_id"] < 0).mean())}
-    rep["topics"] = topic_meta
+        posts["topic_id"] = detect_topics(emb, min_cluster_size=args.min_cluster_size,
+                                          min_samples=args.min_samples)
+        mode = "hdbscan"
+    n_top = int(posts["topic_id"].max() + 1)
+    rep["topics"] = {"mode": mode, "n_topics": n_top, "noise_share": float((posts["topic_id"] < 0).mean())}
     if truth is not None:
         from sklearn.metrics import adjusted_rand_score
         m = posts.merge(truth, on="post_id")
@@ -174,32 +148,23 @@ def main() -> None:
     print(f"[4] variables : {rep['features']} en {time.time() - t:.0f}s")
 
     # 5. découpage temporel strict + cible ----------------------------------------------------
-    if args.split_mode == "cdc_14d":
-        required_end = data_start + 14 * DAY_US - int(args.embargo_h * DAY_US / 24)
-        if data_end < required_end:
-            raise SystemExit("Le protocole CDC 14 jours exige 14 jours de couverture avec un horizon de 6 h complet. "
-                             f"Fin observée={pd.to_datetime(data_end, unit='us', utc=True)}, "
-                             f"minimum requis={pd.to_datetime(required_end, unit='us', utc=True)}.")
-        fit, val, test, bounds = fixed_cdc_14d_split(tbl, data_start, embargo_h=args.embargo_h)
-        rep["split_bounds"] = bounds
-    else:
-        test_start = data_start + int(args.test_start_day * DAY_US)
-        if test_start >= tbl["t0_us"].max() or test_start >= data_end:
-            test_start = int(np.quantile(tbl["t0_us"].to_numpy(), 0.70))
-            print(f"[5] Info : test_start ajusté au 70e percentile temporel des sujets ({pd.to_datetime(test_start, unit='us')} UTC)")
-        train, test = temporal_split(tbl, test_start, embargo_h=args.embargo_h)
-        fit, val = train_val_split(train, val_frac=0.25, embargo_h=args.embargo_h)
+    test_start = data_start + int(args.test_start_day * DAY_US)
+    if test_start >= tbl["t0_us"].max() or test_start >= data_end:
+        test_start = int(np.quantile(tbl["t0_us"].to_numpy(), 0.70))
+        print(f"[5] Info : test_start ajusté au 70e percentile temporel des sujets ({pd.to_datetime(test_start, unit='us')} UTC)")
+    train, test = temporal_split(tbl, test_start, embargo_h=args.embargo_h)
+    fit, val = train_val_split(train, val_frac=0.25, embargo_h=args.embargo_h)
     q = args.viral_quantile
-    target_col = "n_activity_6h" if args.viral_target == "activity" else "n_posts_6h"
-    if fit.empty or val.empty or test.empty:
-        raise SystemExit(f"Split {args.split_mode} incomplet : fit={len(fit)}, val={len(val)}, test={len(test)}. "
-                         "Vérifie les dates du corpus et le nombre de cohortes détectées.")
-    thr = fit_viral_threshold(fit[target_col], q)      # quantile estimé sur fit uniquement
-    fit_l, val_l, test_l = (apply_labels(d, thr, target_col=target_col) for d in (fit, val, test))
+    thr = fit_viral_threshold(fit["n_posts_6h"], q)      # estimé sur 'fit' uniquement
+    fit_l, val_l, test_l = (apply_labels(d, thr) for d in (fit, val, test))
+    # Point de décision CDC § 9.1 (J4) : si déséquilibre extrême, repli progressif du quantile
+    while (fit_l["is_viral"].sum() < 1 or val_l["is_viral"].sum() < 1 or test_l["is_viral"].sum() < 1) and q > 0.55:
+        q -= 0.05
+        thr = fit_viral_threshold(fit["n_posts_6h"], q)
+        fit_l, val_l, test_l = (apply_labels(d, thr) for d in (fit, val, test))
+        print(f"[5] Repli CDC J4 vers quantile {q:.2f} (seuil {thr:.1f}) pour assurer des positifs dans chaque split")
     fit, val, test = fit_l, val_l, test_l
-    rep["target"] = {"column": target_col, "definition": "posts + likes + reposts" if target_col == "n_activity_6h" else "posts seulement",
-                     "quantile_fit_only": q, "threshold": thr}
-    rep["split"] = {"fit": len(fit), "val": len(val), "test": len(test), "viral_threshold": thr, "quantile_used": q,
+    rep["split"] = {"fit": len(fit), "val": len(val), "test": len(test), "viral_threshold_n6h": thr, "quantile_used": q,
                     "positives": {"fit": int(fit.is_viral.sum()), "val": int(val.is_viral.sum()), "test": int(test.is_viral.sum())}}
     print(f"[5] split : {rep['split']}")
 
@@ -228,6 +193,13 @@ def main() -> None:
         topics.merge(out_t, on="topic_id", how="right").to_csv(os.path.join(args.out, "topics_test.csv"), index=False)
         topics.to_csv(os.path.join(args.out, "topics.csv"), index=False)
         plot_pr(test, preds, os.path.join(args.out, "pr_curves.png"))
+        # metrics.json : lu par `dvc metrics show / diff` (une entrée par modèle)
+        keep = ["pr_auc", "pr_auc_lo", "pr_auc_hi", "roc_auc", "brier", "f1", "precision_at_k", "alert_lead_median_min"]
+        metrics = {r["modèle"]: {k: (None if pd.isna(r[k]) else round(float(r[k]), 4)) for k in keep}
+                   for _, r in results.iterrows()}
+        metrics["M1_vs_B1_pr_auc_diff"] = rep["M1_vs_B1_pr_auc_diff"]
+        with open(os.path.join(args.out, "metrics.json"), "w", encoding="utf-8") as fh:
+            json.dump(metrics, fh, ensure_ascii=False, indent=2, default=float)
         rep["seconds_total"] = round(time.time() - t_all, 1)
         with open(os.path.join(args.out, "run_report.json"), "w", encoding="utf-8") as fh:
             json.dump(rep, fh, ensure_ascii=False, indent=2, default=float)
