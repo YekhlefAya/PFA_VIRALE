@@ -1,0 +1,61 @@
+{
+  "source": "..\\data",
+  "period_start_us": 1794875589953731,
+  "period_end_us": 1796083199808201,
+  "raw_files": 4216,
+  "posts_cleaning": {
+    "posts_before_clean": 11593709,
+    "posts_after_clean": 10184007,
+    "unrecognized_language_posts": 0
+  },
+  "topic_tracking": {
+    "mode": "causal_observation_windows",
+    "window_min": 30,
+    "windows_processed": 654,
+    "n_topics": 4078,
+    "matched_clusters": 16630,
+    "matched_noise_posts": 736696,
+    "topic_unit": "sujets suivis chronologiquement; appariement limité à 6 h"
+  },
+  "target": {
+    "column": "n_activity_6h",
+    "definition": "posts + likes + reposts rattachés au sujet jusqu'à T0+6h",
+    "quantile_fit_only": 0.95,
+    "threshold": 12143.90000000001
+  },
+  "split_bounds": {
+    "fit_start_us": 1794875589953731,
+    "fit_end_us": 1795307589953731,
+    "val_start_us": 1795307589953731,
+    "val_end_us": 1795480389953731,
+    "test_start_us": 1795480389953731,
+    "test_end_us": 1796085189953731,
+    "embargo_h": 6.0
+  },
+  "split": {
+    "fit": 1492,
+    "val": 518,
+    "test": 1895,
+    "positives": {
+      "fit": 75,
+      "val": 27,
+      "test": 77
+    }
+  },
+  "M1_vs_B1_pr_auc_diff": {
+    "diff": 0.258694621445021,
+    "ci95": [
+      0.148474873920308,
+      0.3453182497617368
+    ]
+  },
+  "windows_processed": 654,
+  "seconds_total": 20336.6,
+  "runtime_gpu": "CPU (finalisation depuis checkpoints)",
+  "ram_gb": 8.3,
+  "topic_matching_cutoff": "5th percentile of each topic's seed-cluster cosine cohesion; active for 6h",
+  "limitations": [
+    "the analysis unit is a tracked semantic topic episode",
+    "only French/English posts with recognized langs metadata are retained"
+  ]
+}

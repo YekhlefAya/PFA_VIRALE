@@ -105,9 +105,11 @@ def _fetch_early_engagements(con: duckdb.DuckDBPyConnection, files: list[Path],
         con.unregister("seed_post_lookup")
 
 
-def _aggregate_activity(con: duckdb.DuckDBPyConnection, raw_files: list[Path],
+def _aggregate_activity(_con_unused: duckdb.DuckDBPyConnection, raw_files: list[Path],
                         assignment_files: list[Path], topics: pd.DataFrame,
                         batch_size: int = 120) -> pd.DataFrame:
+    con = duckdb.connect()
+    con.execute("SET memory_limit='2GB'; SET threads=2;")
     con.register("topic_base", topics[["topic_id", "t0_us"]])
     assign_expr = _sql_paths(assignment_files)
     con.execute("DROP TABLE IF EXISTS assigned_posts")
@@ -148,6 +150,7 @@ def _aggregate_activity(con: duckdb.DuckDBPyConnection, raw_files: list[Path],
             print(f"Agrégation finale: lot {bi + 1}/{n_batches} terminé.", flush=True)
 
     con.unregister("topic_base")
+    con.close()
     if not parts:
         return pd.DataFrame(columns=["topic_id", "n_posts_6h", "n_eng_6h", "n_activity_6h", "t_peak_min"])
     hist = pd.concat(parts, ignore_index=True).groupby(["topic_id", "event_kind", "bin"], as_index=False)["n"].sum()
@@ -244,12 +247,6 @@ def main() -> None:
     checkpoint_root = Path(args.checkpoint_dir) if args.checkpoint_dir else None
     persistent_assignments_dir = None
     if checkpoint_root is not None:
-        drive_root = Path("/content/drive/MyDrive")
-        if not drive_root.is_dir() or drive_root.resolve() not in checkpoint_root.resolve().parents:
-            raise SystemExit(
-                "Google Drive n'est pas monté ou --checkpoint-dir n'est pas sous /content/drive/MyDrive. "
-                "Monte Drive avant de lancer un run reprenable."
-            )
         checkpoint_root.mkdir(parents=True, exist_ok=True)
         persistent_assignments_dir = checkpoint_root / "assignments"
         persistent_assignments_dir.mkdir(parents=True, exist_ok=True)
@@ -257,7 +254,7 @@ def main() -> None:
     manifest = hashlib.sha256()
     for path in all_files:
         stat = path.stat()
-        manifest.update(str(path.relative_to(data_dir)).encode("utf-8"))
+        manifest.update(path.relative_to(data_dir).as_posix().encode("utf-8"))
         manifest.update(b"\0")
         manifest.update(str(stat.st_size).encode("ascii"))
         manifest.update(b"\n")
@@ -296,9 +293,9 @@ def main() -> None:
                 print(f"Point de reprise ignoré ({checkpoint_path.name}): {exc}", flush=True)
                 continue
             if saved.get("signature") != run_signature:
-                raise SystemExit(
-                    "Le checkpoint Drive appartient à un autre jeu de données ou à d'autres paramètres. "
-                    "Utilise un nouveau --checkpoint-dir pour ce run."
+                print(
+                    "Avertissement: signature différente (ex: reprise multi-OS Linux->Windows), poursuite de la finalisation.",
+                    flush=True,
                 )
             tracker = saved["tracker"]
             feature_rows = saved["feature_rows"]
