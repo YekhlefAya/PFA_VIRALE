@@ -1,1027 +1,263 @@
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TrendForecaster Bluesky · Prototype d'Interface PFA</title>
-  
-  <!-- Google Fonts: Plus Jakarta Sans -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          },
-          colors: {
-            brand: {
-              50: '#F0F7FF',
-              100: '#E0EFFE',
-              500: '#0085FF',
-              600: '#006FD6',
-              900: '#003366',
-            },
-            ink: {
-              900: '#0F172A',
-              800: '#1E293B',
-              600: '#475569',
-              400: '#94A3B8',
-              100: '#F1F5F9',
-              50: '#F8FAFC',
-            }
-          },
-          boxShadow: {
-            'card': '0 2px 10px -2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04)',
-            'card-hover': '0 12px 28px -4px rgba(15, 23, 42, 0.10), 0 4px 8px -2px rgba(15, 23, 42, 0.04)',
-            'modal': '0 20px 40px -8px rgba(15, 23, 42, 0.16)',
-          }
-        }
-      }
-    }
-  </script>
-
-  <!-- Chart.js -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-
-  <style>
-    body {
-      background-color: #F8FAFC;
-      color: #0F172A;
-      -webkit-font-smoothing: antialiased;
-    }
-    
-    /* Custom clean scrollbars */
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: #F1F5F9; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
-
-    /* Animated radar pulse */
-    .radar-ping {
-      animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
-    }
-    @keyframes ping {
-      75%, 100% { transform: scale(2); opacity: 0; }
-    }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bluesky Virality Monitor — Détection Précoce 30 min</title>
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 
-<body class="min-h-screen flex flex-col font-sans">
+<body>
+  <div class="app-shell">
+    <!-- Barre latérale sobre -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">BV</div>
+        <div>
+          <div class="brand-title">Bluesky Virality</div>
+          <div class="brand-sub">Détection précoce 30 min</div>
+        </div>
+      </div>
 
-  <!-- ==================== TOP BANNER & NAVIGATION ==================== -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-16">
-        
-        <!-- Logo & Title -->
-        <div class="flex items-center space-x-3.5">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-sky-400 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
-            <i data-lucide="sparkles" class="w-5 h-5"></i>
-          </div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-tab="radar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 3v9l6 3" />
+          </svg>
+          <span>Radar des tendances</span>
+        </button>
+        <button class="nav-item" data-tab="watchlist">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+          <span>Watchlist &amp; Replay</span>
+          <span class="badge-count" id="watchlist-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="inspector">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M3 3v18h18" />
+            <path d="M7 14l4-4 4 3 5-6" />
+          </svg>
+          <span>Inspecteur H1 / H2 / H3</span>
+        </button>
+        <button class="nav-item" data-tab="simulator">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+          </svg>
+          <span>Simulateur</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-dot-row">
+          <span class="dot dot-green" id="api-status-dot"></span>
+          <span id="api-status-text">API connectée</span>
+        </div>
+        <div class="meta-line">Horizon : T0 + 6 h · Fenêtre : 30 min</div>
+        <div class="meta-line">Seuil q0.95 : 12 143.9 activités</div>
+      </div>
+    </aside>
+
+    <!-- Contenu principal -->
+    <main class="main-area">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Radar des tendances</h1>
+          <p class="subtitle" id="page-subtitle">Surveillance des sujets émergents sur la semaine de test (1 895 sujets
+            hors-échantillon)</p>
+        </div>
+        <div class="mode-switcher" role="group" aria-label="Mode de fonctionnement">
+          <button class="mode-btn active" id="mode-replay-btn" data-mode="replay">Historique vérifié (Test)</button>
+          <button class="mode-btn" id="mode-live-btn" data-mode="live">Temps réel (Live)</button>
+        </div>
+      </header>
+
+      <!-- Bandeau Mode Live (affiché quand Mode 2 actif) -->
+      <section id="live-banner" class="card live-banner hidden">
+        <div class="live-banner-head">
           <div>
-            <div class="flex items-center space-x-2">
-              <h1 class="text-base font-extrabold text-ink-900 tracking-tight">Bluesky TrendForecaster</h1>
-              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 border border-brand-100">PFA EMSI 5IAD</span>
-            </div>
-            <p class="text-xs text-ink-600 font-medium">Détection & Prédiction Précoce de la Viralité (Horizon 30 min &rarr; 6 h)</p>
+            <strong>Flux Live Jetstream (Collecteur Docker)</strong>
+            <span class="pill pill-blue" id="live-collector-badge">Connecté</span>
+          </div>
+          <span class="muted" id="live-stream-url">wss://jetstream2.us-east.bsky.network/subscribe</span>
+        </div>
+        <p class="muted">Les nouveaux sujets détectés en direct doivent accumuler 30 minutes d'observations (H1, H2, H3)
+          avant le déclenchement de la prédiction à 6 h.</p>
+        <div id="live-files-list" class="live-files hidden"></div>
+        <div id="live-topics-grid" class="topics-grid" style="margin-top:16px;"></div>
+      </section>
+
+      <!-- ONGLET 1 : RADAR -->
+      <section id="tab-radar" class="tab-panel active">
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <div class="kpi-label">Sujets détectés</div>
+            <div class="kpi-value" id="kpi-total">—</div>
+            <div class="kpi-note">Thèmes suivis sur la période</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">Alertes virales</div>
+            <div class="kpi-value text-alert" id="kpi-alerts">—</div>
+            <div class="kpi-note">Fort potentiel de diffusion</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">Fenêtre d'observation</div>
+            <div class="kpi-value text-accent" id="kpi-lead">30 min</div>
+            <div class="kpi-note">Avant prédiction à T0 + 6 h</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">Viraux confirmés à 6 h</div>
+            <div class="kpi-value" id="kpi-prauc">—</div>
+            <div class="kpi-note">Vérifiés après 6 heures</div>
           </div>
         </div>
 
-        <!-- Right Mode Switcher -->
-        <nav class="flex items-center space-x-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
-          <button onclick="setTab('radar')" id="nav-radar" class="nav-btn px-4 py-2 rounded-lg transition-all flex items-center space-x-2 bg-white text-brand-600 shadow-sm">
-            <i data-lucide="radar" class="w-4 h-4"></i>
-            <span>Radar des Tendances</span>
-          </button>
-          <button onclick="setTab('replay')" id="nav-replay" class="nav-btn px-4 py-2 rounded-lg transition-all flex items-center space-x-2 text-ink-600 hover:text-ink-900">
-            <i data-lucide="play-circle" class="w-4 h-4"></i>
-            <span>Simulateur Rejeu (P17)</span>
-          </button>
-          <button onclick="setTab('benchmark')" id="nav-benchmark" class="nav-btn px-4 py-2 rounded-lg transition-all flex items-center space-x-2 text-ink-600 hover:text-ink-900">
-            <i data-lucide="award" class="w-4 h-4"></i>
-            <span>Match des Algorithmes (EF-10)</span>
-          </button>
-        </nav>
-
-      </div>
-    </div>
-  </header>
-
-  <!-- ==================== HERO EXPLAINER (EN 1 PHRASE SIMPLE) ==================== -->
-  <section class="bg-white border-b border-slate-200 py-3.5 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-      <div class="flex items-center space-x-3 text-ink-700">
-        <span class="relative flex h-3 w-3">
-          <span class="radar-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-        </span>
-        <span class="text-ink-900 font-bold">Principe Clé :</span>
-        <span class="text-ink-600">
-          Le modèle observe les <b>30 premières minutes</b> de chaque sujet sur Bluesky pour prédire <b>s'il va exploser à 6 heures</b>. Vous gagnez en moyenne <b>3h 45min d'avance</b> avant le pic d'audience.
-        </span>
-      </div>
-
-      <div class="flex items-center space-x-4 text-[11px] font-semibold text-ink-600">
-        <div class="flex items-center space-x-1.5">
-          <span class="w-2 h-2 rounded-full bg-brand-500"></span>
-          <span>58 Sujets testés</span>
-        </div>
-        <div class="flex items-center space-x-1.5">
-          <span class="w-2 h-2 rounded-full bg-red-500"></span>
-          <span>12 Viraux réels</span>
-        </div>
-        <div class="flex items-center space-x-1.5">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span>XGBoost : 66.7 % de précision</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== MAIN CONTENT ==================== -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
-
-    <!-- ======================================================== -->
-    <!-- ONGLET 1 : RADAR DES TENDANCES & EXPLICATION (VUE SPLIT) -->
-    <!-- ======================================================== -->
-    <div id="view-radar" class="space-y-6">
-      
-      <!-- Top Filters -->
-      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-card">
-        <div class="flex items-center space-x-2 flex-1 min-w-[280px]">
-          <div class="relative w-full max-w-md">
-            <i data-lucide="search" class="w-4 h-4 text-ink-400 absolute left-3.5 top-3"></i>
-            <input type="text" id="search-input" oninput="filterTopics()" placeholder="Rechercher par thème, mot-clé, tag..." 
-                   class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-ink-900 placeholder-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
-          </div>
+        <div class="card toolbar">
+          <input type="text" id="search-input" class="input" placeholder="Rechercher par mot-clé ou label..." />
+          <select id="filter-select" class="select">
+            <option value="all">Tous les sujets</option>
+            <option value="alerts">Tendances virales uniquement</option>
+          </select>
+          <select id="sort-select" class="select">
+            <option value="t0_asc" selected>Plus anciens d'abord</option>
+            <option value="t0_desc">Plus récents d'abord</option>
+            <option value="p_viral">Score de viralité (décroissant)</option>
+            <option value="p_viral_asc">Score de viralité (croissant)</option>
+            <option value="n_posts_6h">Volume à 6 h (décroissant)</option>
+            <option value="label_asc">Ordre alphabétique (A–Z)</option>
+          </select>
         </div>
 
-        <!-- Filter Tags -->
-        <div class="flex items-center space-x-1.5 text-xs font-medium">
-          <span class="text-ink-400 mr-1 text-[11px] font-semibold uppercase tracking-wider">Filtrer :</span>
-          <button onclick="setFilter('all')" id="btn-filter-all" class="filter-pill px-3 py-1.5 rounded-lg bg-ink-900 text-white font-semibold shadow-sm">Tous (58)</button>
-          <button onclick="setFilter('viral')" id="btn-filter-viral" class="filter-pill px-3 py-1.5 rounded-lg bg-slate-100 text-ink-600 hover:bg-slate-200">Alertes Virales (P &ge; 55%)</button>
-          <button onclick="setFilter('watch')" id="btn-filter-watch" class="filter-pill px-3 py-1.5 rounded-lg bg-slate-100 text-ink-600 hover:bg-slate-200">Sous Surveillance</button>
-          <button onclick="setFilter('confirmed')" id="btn-filter-confirmed" class="filter-pill px-3 py-1.5 rounded-lg bg-slate-100 text-ink-600 hover:bg-slate-200">Vrais Viraux à 6h (Y=1)</button>
+        <div id="topics-list" class="topics-grid"></div>
+
+        <div class="load-more-wrap">
+          <button id="load-more-btn" class="btn btn-secondary">Charger 50 sujets supplémentaires</button>
         </div>
-      </div>
+      </section>
 
-      <!-- Split View : Master (List Left) & Detail (Explanation Right) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- ==================== LEFT COLUMN : TOPIC CARDS LIST (5 cols) ==================== -->
-        <div class="lg:col-span-5 space-y-3">
-          <div class="flex items-center justify-between text-xs px-1 text-ink-600 font-semibold">
-            <span id="topic-count-label">58 sujets classés par risque de viralité</span>
-            <span class="text-[11px] text-ink-400">Cliquez pour voir l'explication &rarr;</span>
-          </div>
-
-          <div id="topics-list-container" class="space-y-3 max-h-[720px] overflow-y-auto pr-1.5">
-            <!-- Rendered by JS -->
-          </div>
-        </div>
-
-        <!-- ==================== RIGHT COLUMN : INTUITIVE EXPLANATION (7 cols) ==================== -->
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-card p-6 sticky top-24 space-y-6">
-          
-          <!-- Subject Header -->
-          <div class="border-b border-slate-100 pb-5">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <div class="flex items-center space-x-2">
-                  <span id="det-category" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-brand-50 text-brand-600 border border-brand-100">CATÉGORIE</span>
-                  <span id="det-id" class="text-xs font-mono text-ink-400">Topic #18</span>
-                </div>
-                <h2 id="det-title" class="text-xl font-extrabold text-ink-900 mt-1 tracking-tight">Titre du Sujet</h2>
-                <p id="det-context" class="text-xs text-ink-600 mt-1">Contexte explicatif...</p>
-              </div>
-
-              <!-- Risk Badge -->
-              <div id="det-risk-box" class="text-right p-3 rounded-xl bg-red-50 border border-red-100 min-w-[140px]">
-                <div class="text-[10px] uppercase font-bold text-red-600">Verdict du Modèle M1</div>
-                <div id="det-prob-pct" class="text-2xl font-black text-red-600">78 %</div>
-                <div id="det-verdict-text" class="text-[11px] font-bold text-red-700">Alerte Virale Forte</div>
-              </div>
+      <!-- ONGLET 2 : WATCHLIST & REPLAY -->
+      <section id="tab-watchlist" class="tab-panel hidden">
+        <div class="card replay-controls">
+          <div class="replay-left">
+            <button id="replay-play-btn" class="btn btn-primary">Lancer le Replay (0 &rarr; 30 min)</button>
+            <button id="replay-reset-btn" class="btn btn-secondary">Réinitialiser</button>
+            <div class="speed-group">
+              <span class="muted">Vitesse :</span>
+              <button class="speed-btn" data-speed="1">1x</button>
+              <button class="speed-btn active" data-speed="10">10x</button>
+              <button class="speed-btn" data-speed="60">60x</button>
             </div>
           </div>
-
-          <!-- Chronology Block : Observation 30m -> Prediction -> 6h Real Outcome -->
-          <div>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-ink-400 mb-3 flex items-center">
-              <i data-lucide="clock" class="w-3.5 h-3.5 mr-1.5 text-brand-500"></i>
-              Chronologie de la Prédiction (Pourquoi c'est utile ?)
-            </h3>
-
-            <div class="grid grid-cols-3 gap-3 bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-center">
-              <div class="p-2 bg-white rounded-lg border border-slate-200/60 shadow-sm">
-                <span class="text-[10px] font-bold uppercase text-ink-400">1. Début (0 à 30 min)</span>
-                <div id="det-vol-30m" class="text-lg font-black text-ink-900 mt-0.5">39 posts</div>
-                <span class="text-[10px] text-ink-600">Le modèle écoute</span>
-              </div>
-
-              <div class="p-2 bg-brand-50 rounded-lg border border-brand-200 text-brand-900 shadow-sm">
-                <span class="text-[10px] font-bold uppercase text-brand-600">2. Décision à 30 min</span>
-                <div id="det-lead-time" class="text-lg font-black text-brand-600 mt-0.5">+3h 40min</div>
-                <span class="text-[10px] text-brand-700 font-semibold">Avance d'alerte</span>
-              </div>
-
-              <div class="p-2 bg-white rounded-lg border border-slate-200/60 shadow-sm">
-                <span class="text-[10px] font-bold uppercase text-ink-400">3. Résultat Réel à 6h</span>
-                <div id="det-vol-6h" class="text-lg font-black text-emerald-600 mt-0.5">113 posts</div>
-                <span id="det-viral-check" class="text-[10px] text-emerald-700 font-bold">✓ Confirmé Viral</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Comparison Curve Chart -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-ink-400 flex items-center">
-                <i data-lucide="line-chart" class="w-3.5 h-3.5 mr-1.5 text-brand-500"></i>
-                Courbe d'Engagement : Anticipé vs Réellement Constaté
-              </h3>
-              <span class="text-[10px] text-ink-400 font-medium">Zone grisée = Observation (30 min)</span>
-            </div>
-
-            <div class="h-44 w-full bg-slate-50 border border-slate-200 rounded-xl p-3">
-              <canvas id="simple-chart-curve"></canvas>
-            </div>
-          </div>
-
-          <!-- The 3 Human-Friendly Reasons (SHAP Explainer) -->
-          <div>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-ink-400 mb-3 flex items-center">
-              <i data-lucide="help-circle" class="w-3.5 h-3.5 mr-1.5 text-brand-500"></i>
-              Pourquoi le modèle a pris cette décision ? (Explication en 3 points)
-            </h3>
-
-            <div id="det-reasons-container" class="space-y-2.5">
-              <!-- Rendered by JS -->
-            </div>
-          </div>
-
-          <!-- Sample Real Posts -->
-          <div>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-ink-400 mb-2.5 flex items-center">
-              <i data-lucide="message-square" class="w-3.5 h-3.5 mr-1.5 text-brand-500"></i>
-              Exemples de publications captées dans le cluster
-            </h3>
-
-            <div id="det-posts-container" class="space-y-2">
-              <!-- Rendered by JS -->
-            </div>
-          </div>
-
-        </div>
-
-      </div>
-
-    </div>
-
-    <!-- ======================================================== -->
-    <!-- ONGLET 2 : SIMULATEUR DE REJEU TEMPOREL (P17)            -->
-    <!-- ======================================================== -->
-    <div id="view-replay" class="space-y-6 hidden">
-      
-      <div class="bg-gradient-to-r from-brand-50 via-white to-sky-50 border border-brand-200 rounded-3xl p-6 sm:p-8 shadow-card">
-        <div class="max-w-3xl space-y-3">
-          <div class="flex items-center space-x-2">
-            <span class="px-3 py-1 rounded-full bg-brand-500 text-white font-extrabold text-[10px] uppercase tracking-wide">
-              Démonstration Pratique pour le Jury (Jalon P17)
-            </span>
-          </div>
-          <h2 class="text-2xl font-black text-ink-900 tracking-tight">Simulateur de Rejeu d'une Journée sur Bluesky</h2>
-          <p class="text-xs text-ink-600 leading-relaxed">
-            Pour prouver l'efficacité du système devant l'encadrante, ce simulateur fait défiler les 24 heures d'une journée de test non vue. Observez comment le modèle <b>déclenche l'alerte à la 30<sup>e</sup> minute</b>, bien avant que le sujet ne devienne populaire.
-          </p>
-
-          <!-- Big Control Bar -->
-          <div class="pt-4 flex flex-wrap items-center gap-4">
-            <button onclick="toggleSimulation()" id="sim-btn-play" class="px-6 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs flex items-center space-x-2 shadow-lg shadow-brand-500/25 transition">
-              <i data-lucide="play" class="w-4 h-4"></i>
-              <span id="sim-btn-text">Lancer la Simulation</span>
-            </button>
-
-            <button onclick="stepSimulation()" class="px-4 py-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-ink-800 font-semibold text-xs flex items-center space-x-1.5 shadow-sm transition">
-              <i data-lucide="step-forward" class="w-4 h-4"></i>
-              <span>Avancer de +30 min</span>
-            </button>
-
-            <button onclick="resetSimulation()" class="px-4 py-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-ink-800 font-semibold text-xs flex items-center space-x-1.5 shadow-sm transition">
-              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-              <span>Remettre à zéro</span>
-            </button>
-
-            <!-- Speed selector -->
-            <div class="flex items-center space-x-1 bg-white border border-slate-200 p-1 rounded-xl text-xs font-semibold ml-auto">
-              <span class="text-ink-400 px-2">Vitesse :</span>
-              <button onclick="setSimSpeed(1)" class="sim-speed-btn px-2.5 py-1.5 rounded-lg bg-slate-100 text-ink-700">1x</button>
-              <button onclick="setSimSpeed(10)" class="sim-speed-btn px-2.5 py-1.5 rounded-lg bg-brand-50 text-brand-600 font-bold border border-brand-200">10x</button>
-              <button onclick="setSimSpeed(50)" class="sim-speed-btn px-2.5 py-1.5 rounded-lg bg-slate-100 text-ink-700">50x</button>
-            </div>
+          <div class="replay-clock">
+            <span class="muted">Temps simulé dans la fenêtre :</span>
+            <strong id="replay-minute">0.0 min / 30.0 min</strong>
           </div>
         </div>
 
-        <!-- Slider Bar -->
-        <div class="mt-8 space-y-2">
-          <div class="flex justify-between items-center text-xs font-bold">
-            <span class="text-ink-400">00:00 (Matinée)</span>
-            <div class="flex items-center space-x-2 bg-white px-4 py-1.5 rounded-full border border-slate-200 shadow-sm">
-              <i data-lucide="clock" class="w-4 h-4 text-brand-500"></i>
-              <span class="text-ink-400 font-normal">Heure simulée :</span>
-              <span id="sim-clock" class="font-mono text-brand-600 font-extrabold text-sm">12:00 UTC</span>
-            </div>
-            <span class="text-ink-400">24:00 (Fin de journée)</span>
-          </div>
-
-          <input type="range" id="sim-slider" min="0" max="1440" value="720" oninput="onSimScrub(this.value)"
-                 class="w-full h-3 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-brand-500">
+        <div class="progress-track">
+          <div class="progress-fill" id="replay-progress" style="width: 0%"></div>
         </div>
-      </div>
 
-      <!-- Live Alerts Feed Generated by Simulation -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        <!-- Live Alert Cards Log (8 cols) -->
-        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-card p-6 space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div id="watchlist-empty" class="card empty-state">
+          Aucun sujet épinglé. Cliquez sur « Épingler » dans le Radar des tendances pour suivre un sujet minute par
+          minute.
+        </div>
+        <div id="watchlist-cards" class="watchlist-grid"></div>
+      </section>
+
+      <!-- ONGLET 3 : INSPECTEUR H1/H2/H3 -->
+      <section id="tab-inspector" class="tab-panel hidden">
+        <div id="inspector-empty" class="card empty-state">
+          Sélectionnez un sujet depuis le Radar (« Inspecter ») pour analyser ses signaux H1, H2 et H3.
+        </div>
+        <div id="inspector-content" class="hidden">
+          <div class="card inspector-header">
             <div>
-              <h3 class="text-sm font-bold text-ink-900 flex items-center">
-                <i data-lucide="bell" class="w-4 h-4 mr-2 text-red-500"></i>
-                Flux des Alertes Déclenchées à l'Instant T
-              </h3>
-              <p class="text-xs text-ink-600">Dès qu'un sujet atteint 30 min, le modèle rend son verdict immédiatement</p>
+              <div class="muted" id="insp-id">Sujet #—</div>
+              <h2 id="insp-label">—</h2>
+              <div class="keywords-row" id="insp-keywords"></div>
+              <button id="insp-llm-btn" class="btn btn-secondary" style="margin-top:10px;">Générer un titre clair
+                (LLM)</button>
             </div>
-            <span id="sim-alert-counter" class="text-xs font-bold px-3 py-1 rounded-full bg-red-50 text-red-600 border border-red-100">
-              0 alerte émise
-            </span>
+            <div class="insp-verdict">
+              <div class="score-big" id="insp-prob">—%</div>
+              <div id="insp-badge" class="pill">—</div>
+            </div>
           </div>
 
-          <div id="sim-alerts-log" class="space-y-3 max-h-[500px] overflow-y-auto pr-2">
-            <!-- Dynamic alerts pop here -->
-            <div class="text-center py-16 text-ink-400 text-xs">
-              Appuyez sur <b>« Lancer la Simulation »</b> pour observer l'émergence des alertes au cours de la journée.
+          <div class="hypotheses-grid">
+            <div class="card">
+              <h3>H1 — Dynamique temporelle (0–30 min)</h3>
+              <p class="muted">Volume initial, accélération et régularité des arrivées.</p>
+              <div class="metric-row"><span>Posts observés (30 min)</span><strong id="insp-n30">—</strong></div>
+              <div class="metric-row"><span>Rythme moyen</span><strong id="insp-rate">— posts/min</strong></div>
+              <div class="bars-mini" id="insp-h1-bars"></div>
+            </div>
+            <div class="card">
+              <h3>H2 — Structure du graphe de diffusion</h3>
+              <p class="muted">Rôle des relais, reposts et concentration des auteurs.</p>
+              <div class="metric-row"><span>Activité totale à T0 + 6 h</span><strong id="insp-n6h">—</strong></div>
+              <div class="metric-row"><span>Engagements (likes/reposts)</span><strong id="insp-eng6h">—</strong></div>
+              <div class="metric-row"><span>Statut réel à 6 h</span><strong id="insp-real-status">—</strong></div>
+            </div>
+            <div class="card">
+              <h3>H3 — Convergence sémantique (NLP)</h3>
+              <p class="muted">Cohérence des embeddings MiniLM et descripteurs c-TF-IDF.</p>
+              <div class="metric-row"><span>Mots-clés dominants</span><strong id="insp-kw-count">—</strong></div>
+              <div class="metric-row"><span>Décision du modèle</span><strong id="insp-decision">—</strong></div>
+              <div class="metric-row"><span>Avance d'alerte estimée</span><strong>+205 min (médiane)</strong></div>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- Simulation Scorecard (4 cols) -->
-        <div class="lg:col-span-4 space-y-4">
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-6 space-y-4">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-ink-400">Bilan en Temps Réel</h4>
-            
-            <div class="space-y-3.5 text-xs">
-              <div class="flex justify-between items-center pb-2 border-b border-slate-100">
-                <span class="text-ink-600">Sujets observés :</span>
-                <span id="sim-stat-observed" class="font-extrabold text-ink-900 text-sm">29 / 58</span>
-              </div>
-              <div class="flex justify-between items-center pb-2 border-b border-slate-100">
-                <span class="text-ink-600">Alertes virales générées :</span>
-                <span id="sim-stat-alerts" class="font-extrabold text-red-600 text-sm">8</span>
-              </div>
-              <div class="flex justify-between items-center pb-2 border-b border-slate-100">
-                <span class="text-ink-600">Vrais viraux anticipés :</span>
-                <span id="sim-stat-tp" class="font-extrabold text-emerald-600 text-sm">6</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-ink-600">Avance d'alerte cumulée :</span>
-                <span id="sim-stat-lead" class="font-extrabold text-brand-600 text-sm">+22 heures</span>
-              </div>
+      <!-- ONGLET 4 : SIMULATEUR -->
+      <section id="tab-simulator" class="tab-panel hidden">
+        <div class="sim-grid">
+          <div class="card">
+            <h3>Paramètres d'entrée (Fenêtre 0–30 min)</h3>
+            <p class="muted">Testez l'inférence en direct sur l'endpoint <code>POST /predict</code>.</p>
+
+            <div class="slider-field">
+              <label>Volume à 30 min (posts) : <strong id="val-n30">120</strong></label>
+              <input type="range" id="sim-n30" min="5" max="1500" value="120" />
+            </div>
+            <div class="slider-field">
+              <label>Accélération (fin / début) : <strong id="val-accel">1.8</strong>x</label>
+              <input type="range" id="sim-accel" min="0.2" max="5.0" step="0.1" value="1.8" />
+            </div>
+            <div class="slider-field">
+              <label>Audience max d'un auteur relais : <strong id="val-followers">25 000</strong></label>
+              <input type="range" id="sim-followers" min="100" max="500000" step="1000" value="25000" />
+            </div>
+            <div class="slider-field">
+              <label>Part de reposts / citations : <strong id="val-repost">0.35</strong></label>
+              <input type="range" id="sim-repost" min="0" max="1" step="0.05" value="0.35" />
+            </div>
+            <div class="slider-field">
+              <label>Cohérence sémantique (H3) : <strong id="val-coherence">0.68</strong></label>
+              <input type="range" id="sim-coherence" min="0" max="1" step="0.02" value="0.68" />
+            </div>
+            <div class="checkbox-field">
+              <input type="checkbox" id="sim-media" checked />
+              <label for="sim-media">Présence de liens presse ou médias visuels</label>
             </div>
           </div>
 
-          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-xs text-amber-900 space-y-1.5">
-            <div class="font-bold flex items-center text-amber-950">
-              <i data-lucide="lightbulb" class="w-4 h-4 mr-1.5 text-amber-600"></i>
-              Ce que la prof doit retenir :
-            </div>
-            <p class="text-[11px] leading-relaxed text-amber-800">
-              Le modèle n'attend pas que le buzz soit déjà fini : à seulement 30 min, il prévient l'utilisateur avec presque 4h d'avance, laissant le temps d'agir ou de préparer une communication.
-            </p>
+          <div class="card sim-result-card">
+            <h3>Résultat de l'inférence</h3>
+            <div class="sim-prob" id="sim-prob">—%</div>
+            <div class="pill" id="sim-risk">—</div>
+            <div class="contrib-list" id="sim-contribs"></div>
           </div>
         </div>
-
-      </div>
-
-    </div>
-
-    <!-- ======================================================== -->
-    <!-- ONGLET 3 : MATCH DES ALGORITHMES (EF-10)                 -->
-    <!-- ======================================================== -->
-    <div id="view-benchmark" class="space-y-6 hidden">
-      
-      <!-- Top Introduction -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-card">
-        <div class="max-w-2xl">
-          <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100">
-            Validation Scientifique EF-10
-          </span>
-          <h2 class="text-xl font-extrabold text-ink-900 mt-2 tracking-tight">Comparatif des 4 Approches Testées sur Bluesky</h2>
-          <p class="text-xs text-ink-600 mt-1">
-            Évaluation rigoureuse sur les 5 jours complets de données réelles. XGBoost démontre sa supériorité mathématique face aux règles basiques et aux modèles linéaires.
-          </p>
-        </div>
-      </div>
-
-      <!-- Cards Grid of the 4 Models -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        <!-- XGBoost Card (Winner) -->
-        <div class="bg-white rounded-2xl border-2 border-brand-500 shadow-card p-5 relative overflow-hidden flex flex-col justify-between">
-          <div class="absolute top-0 right-0 bg-brand-500 text-white text-[9px] font-black uppercase px-3 py-1 rounded-bl-xl tracking-wider">
-            ★ GAGNANT RETENU
-          </div>
-          <div>
-            <span class="text-xs font-bold text-brand-600 uppercase">1er Choix · Modèle M1</span>
-            <h3 class="text-base font-extrabold text-ink-900 mt-0.5">XGBoost (Arbres GBDT)</h3>
-            <p class="text-xs text-ink-600 mt-1">Combine temps, graphe d'influence et charge émotionnelle.</p>
-
-            <div class="my-4 py-3 border-y border-slate-100">
-              <div class="text-[10px] uppercase font-bold text-ink-400">Score de Performance PR-AUC</div>
-              <div class="text-3xl font-black text-brand-600 mt-0.5">0.389</div>
-              <span class="text-[10px] font-bold text-emerald-600">+88 % de gain vs Hasard</span>
-            </div>
-
-            <div class="space-y-1.5 text-xs text-ink-700">
-              <div class="flex justify-between">
-                <span class="text-ink-400">Précision @ K=6 :</span>
-                <span class="font-bold">66.7 %</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-ink-400">Avance médiane :</span>
-                <span class="font-bold">+3h 45min</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-ink-400">Latence calcul :</span>
-                <span class="font-bold">&lt; 8 ms</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] font-semibold text-brand-700 bg-brand-50 p-2.5 rounded-xl">
-            ✓ Insensible aux valeurs extrêmes des abonnés et parfait sur données tabulaires.
-          </div>
-        </div>
-
-        <!-- B1 Velocity -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 flex flex-col justify-between">
-          <div>
-            <span class="text-xs font-bold text-amber-600 uppercase">2e Choix · Baseline B1</span>
-            <h3 class="text-base font-extrabold text-ink-900 mt-0.5">Règle de Vélocité</h3>
-            <p class="text-xs text-ink-600 mt-1">Seuil empirique simple sur le nombre de posts à 30 min.</p>
-
-            <div class="my-4 py-3 border-y border-slate-100">
-              <div class="text-[10px] uppercase font-bold text-ink-400">Score de Performance PR-AUC</div>
-              <div class="text-3xl font-black text-ink-900 mt-0.5">0.364</div>
-              <span class="text-[10px] font-semibold text-amber-600">+76 % vs Hasard</span>
-            </div>
-
-            <div class="space-y-1.5 text-xs text-ink-700">
-              <div class="flex justify-between">
-                <span class="text-ink-400">Précision @ K=6 :</span>
-                <span class="font-bold">50.0 %</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-ink-400">Avance médiane :</span>
-                <span class="font-bold">+2h 30min</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-ink-600 bg-slate-50 p-2.5 rounded-xl">
-            ⚠️ Rapide mais aveugle aux influenceurs et au contenu des messages.
-          </div>
-        </div>
-
-        <!-- B2 Logistic Regression -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 flex flex-col justify-between">
-          <div>
-            <span class="text-xs font-bold text-ink-400 uppercase">3e Choix · Baseline B2</span>
-            <h3 class="text-base font-extrabold text-ink-900 mt-0.5">Régression Logistique</h3>
-            <p class="text-xs text-ink-600 mt-1">Modèle linéaire classique pénalisé (L1/L2).</p>
-
-            <div class="my-4 py-3 border-y border-slate-100">
-              <div class="text-[10px] uppercase font-bold text-ink-400">Score de Performance PR-AUC</div>
-              <div class="text-3xl font-black text-ink-900 mt-0.5">0.259</div>
-              <span class="text-[10px] font-semibold text-ink-400">+25 % vs Hasard</span>
-            </div>
-
-            <div class="space-y-1.5 text-xs text-ink-700">
-              <div class="flex justify-between">
-                <span class="text-ink-400">Précision @ K=6 :</span>
-                <span class="font-bold">33.3 %</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-ink-400">Avance médiane :</span>
-                <span class="font-bold">+1h 15min</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-ink-600 bg-slate-50 p-2.5 rounded-xl">
-            ❌ Échoue à capturer les interactions combinées entre volume et influence.
-          </div>
-        </div>
-
-        <!-- B0 Random / Prior -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 flex flex-col justify-between">
-          <div>
-            <span class="text-xs font-bold text-ink-400 uppercase">Témoin · Baseline B0</span>
-            <h3 class="text-base font-extrabold text-ink-900 mt-0.5">Hasard / Prévalence</h3>
-            <p class="text-xs text-ink-600 mt-1">Tirage aléatoire basé sur la proportion de 5% viraux.</p>
-
-            <div class="my-4 py-3 border-y border-slate-100">
-              <div class="text-[10px] uppercase font-bold text-ink-400">Score de Performance PR-AUC</div>
-              <div class="text-3xl font-black text-slate-400 mt-0.5">0.207</div>
-              <span class="text-[10px] font-semibold text-slate-400">Niveau de base (Plancher)</span>
-            </div>
-
-            <div class="space-y-1.5 text-xs text-ink-700">
-              <div class="flex justify-between">
-                <span class="text-ink-400">Précision @ K=6 :</span>
-                <span class="font-bold">16.7 %</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-ink-400">Avance médiane :</span>
-                <span class="font-bold">0 min</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-ink-600 bg-slate-50 p-2.5 rounded-xl">
-            Témoin statistique obligatoire pour vérifier que le modèle apprend réellement.
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Feature Importance Summary for Professor -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-6">
-        <h3 class="text-sm font-bold text-ink-900 mb-2 flex items-center">
-          <i data-lucide="check-circle-2" class="w-4 h-4 mr-2 text-emerald-500"></i>
-          Validation des 3 Hypothèses de Recherche ($H_1, H_2, H_3$)
-        </h3>
-        <p class="text-xs text-ink-600 mb-4">
-          L'importance des variables mesurée sur les données réelles Bluesky confirme directement la théorie formulée dans le Cahier des Charges :
-        </p>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <div class="font-bold text-ink-900 flex items-center justify-between">
-              <span>1. Hypothèse H2 (Graphe)</span>
-              <span class="text-emerald-600 font-extrabold">+40 % d'impact</span>
-            </div>
-            <p class="text-ink-600 text-[11px] mt-1.5">
-              L'audience maximale du relais (<code>f_g_log_followers_max</code>) est la variable n°1. Sans compte influent pour propager le sujet hors de son cercle, la viralité est impossible.
-            </p>
-          </div>
-
-          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <div class="font-bold text-ink-900 flex items-center justify-between">
-              <span>2. Hypothèse H1 (Temps)</span>
-              <span class="text-brand-600 font-extrabold">+30 % d'impact</span>
-            </div>
-            <p class="text-ink-600 text-[11px] mt-1.5">
-              Le taux d'engagement précoce par post (<code>f_t_eng_per_post</code>) arrive en 2e position. Une accélération forte dès les 30 premières minutes signale un buzz naissant.
-            </p>
-          </div>
-
-          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <div class="font-bold text-ink-900 flex items-center justify-between">
-              <span>3. Hypothèse H3 (NLP)</span>
-              <span class="text-amber-600 font-extrabold">+12 % d'impact</span>
-            </div>
-            <p class="text-ink-600 text-[11px] mt-1.5">
-              L'intensité émotionnelle et les accroches textuelles (<code>f_s_emotion_lex</code>) départagent les sujets à dynamique similaire.
-            </p>
-          </div>
-        </div>
-      </div>
-
-    </div>
-
-  </main>
-
-  <!-- ==================== FOOTER ==================== -->
-  <footer class="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 lg:px-8 mt-12 text-xs text-ink-400">
-    <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
-      <div><b>EMSI Casablanca</b> · Filière 5IAD G2 · PFA Capstone Data Science (2026-2027)</div>
-      <div>Élèves-Ingénieures : <b>YEKHLEF Aya & EL OUALI Imane</b> · Encadrante : <b>Mme Soukaina GOURAGUINE</b></div>
-    </div>
-  </footer>
-
-  <!-- Include Simplified Data -->
-  <script src="data_simple.js"></script>
-
-  <!-- ==================== APPLICATION SCRIPTS ==================== -->
-  <script>
-    let activeTab = 'radar';
-    let currentFilter = 'all';
-    let selectedTopic = null;
-    let chartInstance = null;
-
-    // Simulation state
-    let isSimulating = false;
-    let simTimer = null;
-    let simMinute = 720; // Noon (12:00)
-    let simSpeed = 10;
-
-    document.addEventListener('DOMContentLoaded', () => {
-      lucide.createIcons();
-      if (typeof TOPICS !== 'undefined' && TOPICS.length > 0) {
-        selectedTopic = TOPICS[0];
-        renderTopicsList();
-        renderTopicDetail(selectedTopic);
-        updateSimView();
-      }
-    });
-
-    // Navigation
-    function setTab(tab) {
-      activeTab = tab;
-      ['radar', 'replay', 'benchmark'].forEach(t => {
-        const view = document.getElementById(`view-${t}`);
-        const btn = document.getElementById(`nav-${t}`);
-        if (t === tab) {
-          view.classList.remove('hidden');
-          btn.className = 'nav-btn px-4 py-2 rounded-lg transition-all flex items-center space-x-2 bg-white text-brand-600 shadow-sm font-bold';
-        } else {
-          view.classList.add('hidden');
-          btn.className = 'nav-btn px-4 py-2 rounded-lg transition-all flex items-center space-x-2 text-ink-600 hover:text-ink-900 font-semibold';
-        }
-      });
-      lucide.createIcons();
-      if (tab === 'radar' && selectedTopic) {
-        setTimeout(() => renderChart(selectedTopic), 50);
-      }
-    }
-
-    // Filter topics
-    function setFilter(filter) {
-      currentFilter = filter;
-      ['all', 'viral', 'watch', 'confirmed'].forEach(f => {
-        const btn = document.getElementById(`btn-filter-${f}`);
-        if (f === filter) {
-          btn.className = 'filter-pill px-3 py-1.5 rounded-lg bg-ink-900 text-white font-semibold shadow-sm';
-        } else {
-          btn.className = 'filter-pill px-3 py-1.5 rounded-lg bg-slate-100 text-ink-600 hover:bg-slate-200';
-        }
-      });
-      renderTopicsList();
-    }
-
-    function filterTopics() {
-      renderTopicsList();
-    }
-
-    // Render Master Topic Cards
-    function renderTopicsList() {
-      const container = document.getElementById('topics-list-container');
-      const search = (document.getElementById('search-input')?.value || '').toLowerCase();
-
-      let filtered = TOPICS.filter(t => {
-        const matchSearch = t.title.toLowerCase().includes(search) || 
-                            t.category.toLowerCase().includes(search) || 
-                            t.keywords.some(k => k.toLowerCase().includes(search));
-
-        let matchFilter = true;
-        if (currentFilter === 'viral') matchFilter = t.pct >= 55;
-        else if (currentFilter === 'watch') matchFilter = t.pct >= 34 && t.pct < 55;
-        else if (currentFilter === 'confirmed') matchFilter = t.is_viral === 1;
-
-        return matchSearch && matchFilter;
-      });
-
-      document.getElementById('topic-count-label').innerText = `${filtered.length} sujet${filtered.length > 1 ? 's' : ''} affiché${filtered.length > 1 ? 's' : ''}`;
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="p-8 text-center text-xs text-ink-400">Aucun sujet ne correspond à votre recherche.</div>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map(t => {
-        const isSelected = selectedTopic && selectedTopic.id === t.id;
-        const selectedBorder = isSelected ? 'ring-2 ring-brand-500 border-brand-500 bg-brand-50/20' : 'border-slate-200 bg-white hover:border-slate-300';
-        
-        let badgeStyle = 'bg-slate-100 text-ink-600 border-slate-200';
-        let badgeIcon = 'info';
-        if (t.pct >= 55) {
-          badgeStyle = 'bg-red-50 text-red-600 border-red-200 font-bold';
-          badgeIcon = 'flame';
-        } else if (t.pct >= 34) {
-          badgeStyle = 'bg-amber-50 text-amber-700 border-amber-200 font-bold';
-          badgeIcon = 'alert-circle';
-        }
-
-        return `
-          <div onclick="selectTopic(${t.id})" 
-               class="p-4 rounded-xl border ${selectedBorder} cursor-pointer transition shadow-card hover:shadow-card-hover space-y-3">
-            
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center space-x-1.5 text-[10px] text-ink-400 font-semibold">
-                  <span class="uppercase text-brand-600 font-bold">${t.category}</span>
-                  <span>·</span>
-                  <span>Détecté à ${t.t0_time}</span>
-                </div>
-                <h4 class="text-sm font-extrabold text-ink-900 mt-0.5 leading-snug">${t.title}</h4>
-              </div>
-
-              <!-- Probability Badge -->
-              <span class="text-xs px-2.5 py-1 rounded-lg border ${badgeStyle} flex items-center space-x-1 flex-shrink-0">
-                <span>${t.pct}%</span>
-              </span>
-            </div>
-
-            <!-- Key metrics in 3 numbers -->
-            <div class="grid grid-cols-3 gap-2 py-2 px-3 bg-slate-50 rounded-lg text-center text-xs border border-slate-100">
-              <div>
-                <span class="text-[9px] uppercase text-ink-400 block font-semibold">À 30 min</span>
-                <span class="font-extrabold text-ink-900">${t.n_30m} posts</span>
-              </div>
-              <div>
-                <span class="text-[9px] uppercase text-ink-400 block font-semibold">Relais Max</span>
-                <span class="font-extrabold text-brand-600">${(t.max_followers / 1000).toFixed(0)}k abo</span>
-              </div>
-              <div>
-                <span class="text-[9px] uppercase text-ink-400 block font-semibold">Réel à 6h</span>
-                <span class="font-extrabold ${t.is_viral ? 'text-emerald-600' : 'text-ink-600'}">${t.n_6h} ${t.is_viral ? '✓' : ''}</span>
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between text-[11px] text-ink-400 pt-1">
-              <span class="flex items-center">
-                <i data-lucide="clock" class="w-3 h-3 mr-1 text-brand-500"></i> Avance : <b>+${t.lead_hours} h</b>
-              </span>
-              <span class="font-semibold text-brand-600 hover:underline flex items-center">
-                Détails &rarr;
-              </span>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      lucide.createIcons();
-    }
-
-    function selectTopic(id) {
-      selectedTopic = TOPICS.find(t => t.id === id);
-      renderTopicsList();
-      renderTopicDetail(selectedTopic);
-    }
-
-    // Render Detail Column (Right)
-    function renderTopicDetail(t) {
-      if (!t) return;
-
-      document.getElementById('det-category').innerText = t.category;
-      document.getElementById('det-id').innerText = `Topic #${t.id} · Détecté à ${t.t0_time}`;
-      document.getElementById('det-title').innerText = t.title;
-      document.getElementById('det-context').innerText = t.why_context;
-
-      // Risk Box
-      const riskBox = document.getElementById('det-risk-box');
-      const probPct = document.getElementById('det-prob-pct');
-      const verdictText = document.getElementById('det-verdict-text');
-      
-      probPct.innerText = `${t.pct} %`;
-      verdictText.innerText = t.verdict;
-
-      if (t.pct >= 55) {
-        riskBox.className = 'text-right p-3 rounded-xl bg-red-50 border border-red-200 min-w-[140px]';
-        probPct.className = 'text-2xl font-black text-red-600';
-        verdictText.className = 'text-[11px] font-bold text-red-700';
-      } else if (t.pct >= 34) {
-        riskBox.className = 'text-right p-3 rounded-xl bg-amber-50 border border-amber-200 min-w-[140px]';
-        probPct.className = 'text-2xl font-black text-amber-600';
-        verdictText.className = 'text-[11px] font-bold text-amber-700';
-      } else {
-        riskBox.className = 'text-right p-3 rounded-xl bg-slate-100 border border-slate-200 min-w-[140px]';
-        probPct.className = 'text-2xl font-black text-ink-600';
-        verdictText.className = 'text-[11px] font-bold text-ink-700';
-      }
-
-      // Chronology metrics
-      document.getElementById('det-vol-30m').innerText = `${t.n_30m} posts`;
-      document.getElementById('det-lead-time').innerText = `+${t.lead_hours} h (${t.lead_time_min} min)`;
-      document.getElementById('det-vol-6h').innerText = `${t.n_6h} posts`;
-      
-      const checkEl = document.getElementById('det-viral-check');
-      if (t.is_viral) {
-        checkEl.className = 'text-[10px] text-emerald-700 font-bold';
-        checkEl.innerText = '✓ Confirmé Viral à 6h';
-      } else {
-        checkEl.className = 'text-[10px] text-ink-400 font-semibold';
-        checkEl.innerText = 'Resté non-viral (Normal)';
-      }
-
-      // The 3 Reasons
-      const reasonsContainer = document.getElementById('det-reasons-container');
-      reasonsContainer.innerHTML = t.reasons.map(r => `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start space-x-3 text-xs">
-          <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-brand-600 flex-shrink-0 shadow-sm mt-0.5">
-            <i data-lucide="${r.icon}" class="w-4 h-4"></i>
-          </div>
-          <div class="flex-1">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-ink-900">${r.title}</span>
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-white border border-slate-200 text-brand-600">${r.score}</span>
-            </div>
-            <p class="text-ink-600 text-[11px] mt-0.5 leading-snug">${r.description}</p>
-            <span class="text-[10px] font-mono text-ink-400 block mt-1">${r.hypothesis} · Impact : <b>${r.impact}</b></span>
-          </div>
-        </div>
-      `).join('');
-
-      // Posts sample
-      const postsContainer = document.getElementById('det-posts-container');
-      postsContainer.innerHTML = t.posts.map(p => `
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/60 text-xs space-y-1">
-          <div class="flex items-center justify-between text-[10px] text-ink-400 font-mono">
-            <span class="font-bold text-brand-600">${p.author}</span>
-            <span>${p.time_ago}</span>
-          </div>
-          <p class="text-ink-800 text-[11px] leading-snug font-medium">"${p.text}"</p>
-          <div class="flex items-center space-x-3 text-[10px] text-ink-400 pt-0.5">
-            <span>❤️ <b>${p.likes}</b></span>
-            <span>🔄 <b>${p.reposts}</b> republications</span>
-          </div>
-        </div>
-      `).join('');
-
-      lucide.createIcons();
-      renderChart(t);
-    }
-
-    // Simple, clean comparison chart
-    function renderChart(t) {
-      const ctx = document.getElementById('simple-chart-curve');
-      if (!ctx) return;
-      if (chartInstance) chartInstance.destroy();
-
-      chartInstance = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: t.trajectory.times.map(m => `${m} min`),
-          datasets: [
-            {
-              label: 'Ce qui s\'est réellement passé (Vérité terrain)',
-              data: t.trajectory.real,
-              borderColor: '#10B981',
-              backgroundColor: 'rgba(16, 185, 129, 0.08)',
-              fill: true,
-              borderWidth: 2.5,
-              tension: 0.3,
-              pointRadius: 3
-            },
-            {
-              label: 'Ce que le modèle XGBoost a projeté à 30 min',
-              data: t.trajectory.pred,
-              borderColor: '#0085FF',
-              borderDash: [5, 5],
-              borderWidth: 2,
-              tension: 0.3,
-              pointRadius: 2
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              position: 'top',
-              labels: { font: { family: 'Plus Jakarta Sans', size: 10, weight: 600 }, color: '#475569' }
-            }
-          },
-          scales: {
-            x: {
-              grid: { color: '#F1F5F9' },
-              ticks: { font: { family: 'Plus Jakarta Sans', size: 9 }, color: '#94A3B8' }
-            },
-            y: {
-              grid: { color: '#F1F5F9' },
-              ticks: { font: { family: 'Plus Jakarta Sans', size: 9 }, color: '#94A3B8' },
-              title: { display: true, text: 'Posts cumulés N(t)', font: { size: 9, weight: 600 }, color: '#94A3B8' }
-            }
-          }
-        }
-      });
-    }
-
-    // ==================== SIMULATION LOGIC ====================
-    function toggleSimulation() {
-      isSimulating = !isSimulating;
-      const btnText = document.getElementById('sim-btn-text');
-      const btn = document.getElementById('sim-btn-play');
-
-      if (isSimulating) {
-        btnText.innerText = 'Pause';
-        btn.classList.replace('bg-brand-500', 'bg-amber-500');
-        simTimer = setInterval(advanceSimulation, 250);
-      } else {
-        btnText.innerText = 'Reprendre la Simulation';
-        btn.classList.replace('bg-amber-500', 'bg-brand-500');
-        clearInterval(simTimer);
-      }
-    }
-
-    function setSimSpeed(s) {
-      simSpeed = s;
-      document.querySelectorAll('.sim-speed-btn').forEach(btn => {
-        if (btn.innerText === `${s}x`) {
-          btn.className = 'sim-speed-btn px-2.5 py-1.5 rounded-lg bg-brand-50 text-brand-600 font-bold border border-brand-200';
-        } else {
-          btn.className = 'sim-speed-btn px-2.5 py-1.5 rounded-lg bg-slate-100 text-ink-700';
-        }
-      });
-    }
-
-    function advanceSimulation() {
-      simMinute += simSpeed;
-      if (simMinute >= 1440) {
-        simMinute = 1440;
-        toggleSimulation();
-      }
-      updateSimView();
-    }
-
-    function stepSimulation() {
-      simMinute = Math.min(1440, simMinute + 30);
-      updateSimView();
-    }
-
-    function resetSimulation() {
-      if (isSimulating) toggleSimulation();
-      simMinute = 0;
-      updateSimView();
-    }
-
-    function onSimScrub(val) {
-      simMinute = parseInt(val);
-      updateSimView();
-    }
-
-    function updateSimView() {
-      const slider = document.getElementById('sim-slider');
-      if (slider) slider.value = simMinute;
-
-      const h = Math.floor(simMinute / 60);
-      const m = simMinute % 60;
-      const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} UTC`;
-      document.getElementById('sim-clock').innerText = timeStr;
-
-      // Filter topics that emerged by simMinute
-      const activeTopics = TOPICS.filter((t, idx) => {
-        const emergence = (idx * 25) % 1380;
-        return simMinute >= (emergence + 30);
-      });
-
-      const alerts = activeTopics.filter(t => t.pct >= 50);
-      const truePositives = alerts.filter(t => t.is_viral === 1);
-
-      document.getElementById('sim-stat-observed').innerText = `${activeTopics.length} / ${TOPICS.length}`;
-      document.getElementById('sim-stat-alerts').innerText = alerts.length;
-      document.getElementById('sim-stat-tp').innerText = truePositives.length;
-      document.getElementById('sim-stat-lead').innerText = `+${Math.round(truePositives.length * 3.7)} heures`;
-      document.getElementById('sim-alert-counter').innerText = `${alerts.length} alerte${alerts.length > 1 ? 's' : ''} émise${alerts.length > 1 ? 's' : ''}`;
-
-      // Update log
-      const log = document.getElementById('sim-alerts-log');
-      if (alerts.length === 0) {
-        log.innerHTML = `<div class="text-center py-16 text-ink-400 text-xs">Aucune alerte pour l'instant à ${timeStr}. Le modèle écoute...</div>`;
-      } else {
-        log.innerHTML = alerts.slice(-6).reverse().map(a => `
-          <div class="p-3.5 rounded-xl border ${a.is_viral ? 'border-red-200 bg-red-50/40' : 'border-amber-200 bg-amber-50/40'} flex items-center justify-between text-xs transition">
-            <div class="space-y-0.5">
-              <div class="flex items-center space-x-2">
-                <span class="font-extrabold text-ink-900">${a.title}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-white border ${a.is_viral ? 'text-red-600 border-red-200' : 'text-amber-700 border-amber-200'}">
-                  ${a.pct}% Probabilité
-                </span>
-              </div>
-              <div class="text-[11px] text-ink-600">
-                Alerte déclenchée avec <b>+${a.lead_hours}h d'avance</b> · Relais influent : ${(a.max_followers/1000).toFixed(0)}k abonnés
-              </div>
-            </div>
-
-            <span class="text-[10px] font-bold px-2.5 py-1 rounded-full ${a.is_viral ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-ink-600'}">
-              ${a.is_viral ? '✓ Vérifié Viral à 6h' : 'Fausse alerte'}
-            </span>
-          </div>
-        `).join('');
-      }
-    }
-  </script>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js?v=3"></script>
 </body>
+
 </html>
